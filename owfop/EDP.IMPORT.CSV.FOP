@@ -1,0 +1,174 @@
+..!interpreter english translate noabbrev
+..*************************************************************************************************
+.. Name : owfop/EDP.IMPORT.CSV.FOP
+.. Date : 04.09.17
+.. Version : 2016r4n16p05
+.. Author : Electronic Basic RRR Routine,Run,Return
+.. Copyright : unlicensed. Das kommerzielle weiterverkaufen vom Programm ist nicht gestattet.
+.. Functionality : EDP Import with csv-file
+..
+.. Interface (arguments and their meaning)
+.. uses array argument (arg.i) : no
+.. uses name argument (xpname=value) : no
+..
+.. Argument meaning
+.. -------------------------------------------------------------------------
+..
+.. Program flow :
+...Includes :
+..*************************************************************************************************
+.. declaration
+..*************************************************************************************************
+..
+.type bool              xbDebug                                 ? _F|defined(U|xbDebug)
+.type bool              xbDoNotUse                              ? _F|defined(U|xbDoNotUse)
+.type bool              xbShowNoErr                             ? _F|defined(U|xbShowNoErr)
+.type text              xtDoNotUsePassWord                      ? _F|defined(U|xtDoNotUsePassWord)
+.type bool              xbFileDefined                           ? _F|defined(U|xbFileDefined)
+.type bool              xbLateEdp                               ? _F|defined(U|xbLateEdp)
+.type text              xtSel                                   ? _F|defined(U|xtSel)
+.type text              xtSys                                   ? _F|defined(U|xtSys)
+.type text              xtEdpFile                               ? _F|defined(U|xtEdpFile)
+.type text              xtEdpImp                                ? _F|defined(U|xtEdpImp)
+.type text              xtEdpOut                                ? _F|defined(U|xtEdpOut)
+.type text              xtEdpErr                                ? _F|defined(U|xtEdpErr)
+.type text              xtEdpNote                               ? _F|defined(U|xtEdpNote)
+.type text              xtDataBase                              ? _F|defined(U|xtDataBase)
+.type text              xtReadMsg                               ? _F|defined(U|xtReadMsg)
+.type text              xtCsvExt                                ? _F|defined(U|xtCsvExt)
+.type text              xtErrExt                                ? _F|defined(U|xtErrExt)
+.type bool              xbEdpTransRollback                      ? _F|defined(U|xbEdpTransRollback)
+.type bool              xbEdpRef                                ? _F|defined(U|xbEdpRef)
+..
+..*************************************************************************************************
+.. debug mode
+..*************************************************************************************************
+..
+..
+.. .formula U|xbDebug = G|true                             ? F|regmatch('G|bzeichen', "RConsulting")
+.. .formula U|xbDebug = G|true                             ? F|regmatch('G|bzeichen', "Klein")
+.. .formula U|xbDebug = G|true                             ?  F|regmatch('G|bzeichen', ".*abas.*")
+.. .formula U|xbDebug = G|true                             ? F|regmatch('G|bzeichen', "mait")
+.formula U|xbDebug = G|false                                    ?  G|edp ; G|batchmode
+.set trace +                                                    ? U|xbDebug
+..
+..*************************************************************************************************
+..
+.formula U|xbShowNoErr = G|true                                 ?  G|edp ; G|batchmode
+.formula U|xbFileDefined = G|true                               ? _F|empty(U|xtEdpFile)
+.continue FILEDEFINED                                           ?  U|xbFileDefined
+..
+.text U|xtReadMsg 'G|bsprache' Bitte Importdatei aus Windows-Freigabe eintragen (win/)
+.read 'U|xtReadMsg' U|xtEdpFile                                 ? _G|edp & _G|batchmode
+.continue END                                                   ? _G|mehr
+.continue END                                                   ?  F|empty(U|xtEdpFile)
+.formula U|xtEdpFile = "win/" + U|xtEdpFile
+..
+!FILEDEFINED
+.formula U|xtCsvExt = ".csv"
+.formula U|xtErrExt = ".err"
+..
+.formula U|xtEdpErr = F|regreplaceall(U|xtEdpFile, U|xtCsvExt, U|xtErrExt)
+.formula U|xtEdpErr = U|xtEdpErr + U|xtErrExt                   ?  F|regindex(U|xtEdpErr,U|xtErrExt) = 0
+..
+.. bei fester Pfadangabe folgende Zeile einkommentieren
+.. .formula U|xtEdpFile = "win/tmp/TESTCSV.csv"
+..
+!COPYTMP
+.file -tempname U|xtEdpImp                                      ? _U|xbLateEdp
+.formula U|xtEdpImp = "rmtmp/XTMPEDP." + G|pid + G|sekundenz + ".edp"           ? U|xbLateEdp
+.file -tempname U|xtEdpNote
+.file -tempname U|xtEdpOut
+.input DATEI.F
+..
+.println -screen 'U|xtEdpFile'                                  ?  U|xbDebug
+.continue NOFILE                                                ? _F|fileexists(U|xtEdpFile)
+..
+.formula U|xtSys = "cp " + U|xtEdpFile + " " + U|xtEdpImp
+.system 'U|xtSys' background
+.println -screen 'U|xtsys' : 'G|mehr'                           ?  U|xbDebug
+..
+.formula U|xtsys = "crlf- " + 'U|xtEdpImp'
+.system 'U|xtSys' background                                    ?  F|filenotempty(U|xtEdpImp)
+.println -screen 'U|xtsys' : 'G|mehr'                           ?  U|xbDebug
+..
+.continue EDP                                                   ?  F|filenotempty(U|xtEdpImp)
+.continue NOFILE
+..
+..
+!EDP
+.continue END                                                   ?  F|empty(U|xtEdpImp)
+.edi 'U|xtEdpImp'                                               ?  U|xbDebug
+..
+.formula U|xtEdpErr = "rmtmp/TESTERR001." + 'G|versionneu'
+.formula U|xtEdpOut = "rmtmp/TESTOUT001." + 'G|versionneu'
+..
+.formula U|xtDoNotUsePassWord = "0p"                            ?  F|empty(U|xtDoNotUsePassWord)
+.formula U|xtSys = ""
+.formula G|neuespassw= U|xtDoNotUsePassWord                     ?  U|xbDoNotUse
+.formula U|xtSys= "PATESTFLAGGEN='-f71' "                       ?  U|xbDoNotUse
+..
+.formula U|xtSys = U|xtSys + "edpimport.sh"
+.formula U|xtSys = U|xtSys + " -p " + 'G|einmalpw'
+.formula U|xtSys = U|xtSys + " -o UPDATEMODE=ERRABORT -T"       ?  U|xbEdpTransRollback
+.formula U|xtSys = U|xtSys + " -r REF"                          ?  U|xbEdpRef
+.formula U|xtSys = U|xtSys + " -I " + 'U|xtEdpImp'
+.formula U|xtSys = U|xtSys + " -H " + 'U|xtEdpNote' 
+.formula U|xtSys = U|xtSys + " 1> " + 'U|xtEdpOut' 
+.formula U|xtSys = U|xtSys + " 2> " + 'U|xtEdpErr'
+.formula U|xtSys = U|xtSys + " &"                               ?  U|xbLateEdp
+..
+.system 'U|xtSys' background
+.println -screen 'U|xtSys' : 'G|mehr'                           ?  U|xbDebug
+.continue ERR                                                   ?  F|filenotempty(U|xtEdpErr)
+..
+.edi 'U|xtEdpOut'                                               ?  U|xbDebug
+.edi 'U|xtEdpNote'                                              ?  U|xbDebug
+.edi 'U|xtEdpErr'                                               ?  U|xbDebug
+.continue END
+..
+..
+..*************************************************************************************************
+.. exit points
+..*************************************************************************************************
+..
+!END
+.formula U|xtSys = "rm -f " + U|xtEdpErr
+.system 'U|xtSys' background                                    ? _F|filenotempty(U|xtEdpErr)
+.continue                                                       ?  G|edp ; G|batchmode ; U|xbFileDefined
+.box
+Fertig!
+.continue
+..
+..
+!ERR
+.continue                                                       ?  G|edp ; G|batchmode
+.box
+EDP fehlerhaft! Bitte .err-File prfen
+..
+.edi -readonly 'U|xtEdpOut'                                     ?  U|xbDebug ; _U|xbShowNoErr
+.edi -readonly 'U|xtEdpNote'                                    ?  U|xbDebug ; _U|xbShowNoErr
+.edi -readonly 'U|xtEdpErr'                                     ?  U|xbDebug ; _U|xbShowNoErr
+.continue
+..
+..
+!NOFILE
+.continue                                                       ?  G|edp ; G|batchmode ; U|xbFileDefined
+.box
+Keine Importdatei vorhanden. Bitte Dateinamen überprüfen
+.continue
+..
+..
+#EDP Example
+#!action=update
+#!database=2
+#!group=6
+#!flddelimiter=#
+#!EDP_FOPMODE=0
+#!DONTCHANGE=-
+#!firsttabfld=zeilenop
+id#zeilenop#art#anzahl#
+(10637,2,0)#+#(172,106,0)#400   #
+(10637,2,0)#+#(172,106,0)#400   #
+(10637,2,0)#+#(172,106,0)#400   #
+(10637,2,0)#+#(172,106,0)#3000  #
